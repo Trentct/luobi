@@ -2,6 +2,8 @@
 
 带笔顺的手写简体字：6763 个字（GB 2312 全部汉字），每个字都记着有几笔、先写哪笔、笔怎么走，可以一笔一画地写出来。
 
+**在线试：<https://luobi.trentct.com>**，打几个字，看它写出来。
+
 ![写一封信](images/letter.gif)
 
 [English](#english)
@@ -34,16 +36,16 @@
 
 - 一个字是一组笔画，按笔顺排；一笔是一组点，按走笔的方向排。
 - 一个字的格子是 1×1，左上角是 (0, 0)，y 向下。有些字会稍微写出格子。
-- 点与点之间是直线，画之前把角切两次就圆润了，写法见 [`demo/index.html`](demo/index.html) 里的 `smooth`。
+- 点与点之间是直线，画之前把角切两次就圆润了，写法见 [`index.html`](index.html) 里的 `smooth`。
 - 笔的粗细大约是格子的 4%。
 
-看演示：
+在自己电脑上看演示：
 
 ```bash
 python3 -m http.server 8000
 ```
 
-然后打开 <http://localhost:8000/demo/>，打几个字，看它写出来。
+然后打开 <http://localhost:8000>。
 
 ## 还有什么不足
 
@@ -63,6 +65,8 @@ python3 -m http.server 8000
 ## English
 
 Luobi (落笔, "pen to paper") is stroke-by-stroke handwriting data for 6,763 simplified Chinese characters, covering every hanzi in GB 2312. Each character is a list of strokes in writing order, and each stroke is a list of points in the direction the pen moves.
+
+**Demo:** <https://luobi.trentct.com>
 
 **Source.** The letterforms are adapted from [Chenyuluoyan](https://github.com/Chenyu-otf/chenyuluoyan_thin) 2.0 Thin by Wang, Li-Yu and Liu, Wei-Chen. This is a modified version. It is not published or endorsed by the original authors.
 

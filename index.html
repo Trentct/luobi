@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>落笔 Luobi：会一笔一笔写的手写字</title>
+<meta name="description" content="打几个字，看它一笔一笔写出来。6763 个带笔顺的手写简体字，开源。">
+<meta property="og:title" content="落笔 Luobi">
+<meta property="og:description" content="打几个字，看它一笔一笔写出来。6763 个带笔顺的手写简体字，开源。">
+<meta property="og:image" content="https://luobi.trentct.com/images/card.png">
+<meta property="og:url" content="https://luobi.trentct.com/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#efe8da">
+<link rel="icon" href="data:,">
+<style>
+body { font: 16px/1.7 system-ui, "PingFang SC", sans-serif; max-width: 720px; margin: 0 auto; padding: 32px 20px 48px; background: #efe8da; color: #2b2927 }
+h1 { font-size: 24px; margin: 0 }
+p { margin: 0 0 20px }
+textarea { box-sizing: border-box; width: 100%; font: inherit; color: inherit; padding: 10px 12px; border: 1px solid #b9b1a2; border-radius: 8px; background: #f8f4ec; resize: vertical }
+button { font: inherit; padding: 8px 24px; margin: 10px 12px 10px 0; border: 0; border-radius: 8px; background: #2b2927; color: #f8f4ec; cursor: pointer }
+button:disabled { opacity: .5; cursor: default }
+canvas { width: 100%; display: block; margin: 12px 0 32px }
+footer { font-size: 14px; color: #5f5a52 }
+a { color: inherit }
+</style>
+</head>
+<body>
+<h1>落笔</h1>
+<p>打几个字，看它一笔一笔写出来。</p>
+<textarea id="text" rows="3" maxlength="300" aria-label="要写的字">外婆：
+院子里的桂花开了，晒的柿饼收好了吗？
+等霜降，我就回去帮你腌萝卜。</textarea>
+<button id="go" disabled>写出来</button><span id="note" role="status">正在取字……</span>
+<canvas id="page" role="img" aria-label="手写的字"></canvas>
+<footer>
+6763 个简体字，<a href="https://github.com/Trentct/luobi">在 GitHub 开源</a>。字形改自<a href="https://github.com/Chenyu-otf/chenyuluoyan_thin">辰宇落雁体</a>（Wang, Li-Yu、Liu, Wei-Chen），缺的字和笔顺主要由 AI 补上，<a href="OFL.txt">OFL 1.1</a> 许可。有写错的字，<a href="https://github.com/Trentct/luobi/issues">告诉我</a>。
+<br>Type some simplified Chinese and watch it being handwritten, stroke by stroke.
+</footer>
+<script>
+const $ = id => document.getElementById(id), canvas = $("page"), ctx = canvas.getContext("2d")
+let bank = {}, run = 0
+
+// 数据里只有汉字，演示用的标点另画几个
+const marks = {
+  "，": [[[.12, .72], [.16, .78], [.10, .90]]],
+  "。": [[[.16, .72], [.10, .77], [.14, .84], [.21, .80], [.17, .72]]],
+  "、": [[[.10, .72], [.18, .82]]],
+  "？": [[[.10, .42], [.16, .36], [.22, .42], [.16, .54], [.16, .62]], [[.16, .75], [.165, .77]]],
+  "！": [[[.16, .34], [.155, .62]], [[.155, .75], [.16, .77]]],
+  "：": [[[.14, .42], [.16, .45]], [[.14, .70], [.16, .73]]]
+}
+const full = { ",": "，", ".": "。", "?": "？", "!": "！", ":": "：" }
+
+// 数据里是折线，切两次角就顺了
+function smooth(s) {
+  for (let k = 0; k < 2; k++) {
+    const out = [s[0]]
+    for (let i = 1; i < s.length; i++) {
+      const [a, b] = [s[i - 1], s[i]]
+      out.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75])
+    }
+    s = [...out, s.at(-1)]
+  }
+  return s
+}
+
+// 一个字占多宽照它自己的宽窄，写满一行就换行，标点不放在行首
+function layout(text, width, size) {
+  const out = [], gap = size * .2
+  let x = 2, row = 0
+  for (const raw of text) {
+    if (raw === "\n") { x = 2; row++; continue }
+    if (!raw.trim()) { x += size * .5; continue }
+    const c = full[raw] || raw, strokes = bank[c]
+    if (!strokes) continue
+    const xs = strokes.flat().map(p => p[0]), left = Math.min(...xs), w = (Math.max(...xs) - left) * size
+    if (x + w > width - 2 && !marks[c]) { x = 2; row++ }
+    const tilt = Math.random() * .04 - .02, k = size * (.97 + Math.random() * .06), y = row * size * 1.4 + size * .15
+    out.push(...strokes.map(s => smooth(s).map(([u, v]) => [x + (u - left - (v - .5) * tilt) * k, y + (v + u * tilt) * k])))
+    x += marks[c] ? size * .55 : w + gap
+  }
+  return [out, row + 1]
+}
+
+async function write() {
+  const me = ++run, text = $("text").value
+  const missing = [...new Set([...text].filter(c => c.trim() && !bank[full[c] || c]))]
+  $("note").textContent = missing.length ? "还不会写：" + missing.join("") : ""
+  const width = canvas.clientWidth, size = Math.min(64, width / 7), k = devicePixelRatio || 1
+  const [strokes, rows] = layout(text, width, size), height = rows * size * 1.4 + size * .3
+  canvas.style.height = height + "px"
+  canvas.width = width * k
+  canvas.height = height * k
+  ctx.scale(k, k)
+  ctx.lineWidth = size * .042
+  ctx.lineCap = ctx.lineJoin = "round"
+  ctx.strokeStyle = "#2b2927"
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  let gone = 0, last = performance.now()
+  for (const p of strokes) {
+    for (let i = 1; i < p.length; i++) {
+      ctx.beginPath()
+      ctx.moveTo(...p[i - 1])
+      ctx.lineTo(...p[i])
+      ctx.stroke()
+      gone += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) / size
+      // 一秒写大约七个格子那么长；屏幕刷新慢就一次多写一点
+      while (!still && gone > 0) {
+        const now = await new Promise(requestAnimationFrame)
+        if (me !== run) return
+        gone -= Math.min(50, Math.max(0, now - last)) * .007
+        last = now
+      }
+    }
+  }
+}
+
+$("go").onclick = write
+fetch("data/luobi.json").then(r => { if (!r.ok) throw r; return r.json() }).then(d => {
+  bank = { ...marks, ...d }
+  $("go").disabled = false
+  write()
+}).catch(() => { $("note").textContent = "字没取下来，刷新再试一次" })
+</script>
+</body>
+</html>
