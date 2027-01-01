@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>落笔 Luobi</title>
+<style>
+body{font:16px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;background:#fff;color:#222}
+textarea{box-sizing:border-box;width:100%;font:inherit;padding:8px}
+button{font:inherit;padding:4px 16px;margin:8px 0}
+canvas{width:100%;display:block}
+</style>
+<h1>落笔</h1>
+<textarea id="text" rows="2">今天天气很好，我想给你写一封信。</textarea>
+<button id="go">写出来</button> <span id="note"></span>
+<canvas id="page"></canvas>
+<script>
+const $ = id => document.getElementById(id), ctx = $("page").getContext("2d")
+let bank = {}, run = 0
+
+// 数据里只有汉字，演示用的标点另画几个
+const marks = {
+  "，": [[[.12, .72], [.16, .78], [.10, .90]]],
+  "。": [[[.16, .72], [.10, .77], [.14, .84], [.21, .80], [.17, .72]]],
+  "？": [[[.10, .42], [.16, .36], [.22, .42], [.16, .54], [.16, .62]], [[.16, .75], [.165, .77]]],
+  "：": [[[.14, .42], [.16, .45]], [[.14, .70], [.16, .73]]]
+}
+
+// 数据里是折线，切两次角就顺了
+function smooth(s) {
+  for (let k = 0; k < 2; k++) {
+    const out = [s[0]]
+    for (let i = 1; i < s.length; i++) {
+      const [a, b] = [s[i - 1], s[i]]
+      out.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75])
+    }
+    s = [...out, s.at(-1)]
+  }
+  return s
+}
+
+async function write() {
+  const me = ++run, text = [...$("text").value], cell = 88, width = 720, across = Math.floor(width / cell)
+  const missing = [...new Set(text.filter(c => c.trim() && !bank[c]))]
+  $("note").textContent = missing.length ? "没有这些字：" + missing.join("") : ""
+  const places = []
+  let col = 0, row = 0
+  for (const c of text) {
+    if (c === "\n") { col = 0; row++; continue }
+    if (col === across) { col = 0; row++ }
+    places.push([c, col++ * cell, row * cell])
+  }
+  const k = devicePixelRatio || 1
+  $("page").width = width * k
+  $("page").height = (row + 1) * cell * 1.1 * k
+  ctx.scale(k, k)
+  ctx.lineWidth = cell * .035
+  ctx.lineCap = ctx.lineJoin = "round"
+  ctx.strokeStyle = "#222"
+  let gone = 0                      // 这一帧写了多长
+  for (const [c, x, y] of places) {
+    for (const stroke of bank[c] || []) {
+      const p = smooth(stroke)
+      for (let i = 1; i < p.length; i++) {
+        ctx.beginPath()
+        ctx.moveTo(x + p[i - 1][0] * cell, y + p[i - 1][1] * cell)
+        ctx.lineTo(x + p[i][0] * cell, y + p[i][1] * cell)
+        ctx.stroke()
+        gone += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])
+        if (gone < .2) continue
+        gone = 0
+        await new Promise(requestAnimationFrame)
+        if (me !== run) return
+      }
+    }
+  }
+}
+
+$("go").onclick = write
+fetch("../data/luobi.json").then(r => r.json()).then(d => { bank = { ...marks, ...d }; write() })
+</script>
+</html>
